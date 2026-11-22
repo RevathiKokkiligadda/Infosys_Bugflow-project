@@ -17,6 +17,8 @@ from auth import login_required
 github_bp = Blueprint("github_bp", __name__)
 
 ISSUE_REFERENCE = re.compile(r"\bBUG-\d+\b")
+# Commit words that mean the work is ready to test, e.g. "Fixes BUG-00012".
+FIX_REFERENCE = re.compile(r"\b(?:fix(?:es|ed)?|resolve[sd]?|close[sd]?)\s+(BUG-\d+)\b", re.IGNORECASE)
 
 
 def _secret():
@@ -29,6 +31,18 @@ def _signature_ok(raw_body, signature_header):
         return False
     expected = "sha256=" + hmac.new(_secret().encode(), raw_body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature_header)
+
+
+def _sync_status(issue_id, sha):
+    """Move an In Progress issue to Testing when a commit says it is fixed.
+    Other statuses are left alone, so the normal workflow rules still apply."""
+    moved = db.execute(
+        "UPDATE issues SET status = 'Testing', updated_date = CURRENT_DATE "
+        "WHERE issue_id = %s AND status = 'In Progress'", (issue_id,))
+    if moved:
+        log_activity(issue_id, None, "automation", "Status", "In Progress",
+                     f"Moved to Testing by commit {sha[:7]}")
+    return bool(moved)
 
 
 @github_bp.route("/github/webhook", methods=["POST"])
@@ -53,6 +67,8 @@ def github_webhook():
         author = (commit.get("author") or {}).get("name", "")
         url = commit.get("url", "")
         timestamp = commit.get("timestamp") or None
+        for fixed_id in sorted(set(FIX_REFERENCE.findall(message))):
+            _sync_status(fixed_id, sha)
         issue_ids = sorted(set(ISSUE_REFERENCE.findall(message)))
         if not issue_ids:
             ignored += 1
