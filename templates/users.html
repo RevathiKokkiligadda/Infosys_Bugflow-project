@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block page_title %}User Management{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h4 style="font-weight:700;">User Management</h4>
+    <button class="btn btn-primary" onclick="document.getElementById('addUserModal').classList.add('show')">
+        <i class="bi bi-person-plus"></i> Add New User
+    </button>
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+    <table class="data-table">
+        <thead>
+            <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+        {% for u in users %}
+        <tr>
+            <td><strong>{{ u.user_id }}</strong></td>
+            <td>{{ u.name }}</td>
+            <td style="color:#64748b;">{{ u.email }}</td>
+            <td><span class="badge badge-inprogress">{{ u.role }}</span></td>
+            <td>{{ u.department or '—' }}</td>
+            <td>
+                {% if u.is_active %}
+                <span class="badge badge-resolved">Active</span>
+                {% else %}
+                <span class="badge badge-closed">Inactive</span>
+                {% endif %}
+            </td>
+            <td>
+                <button class="btn btn-outline btn-sm" onclick="editUser('{{ u.user_id }}','{{ u.name }}','{{ u.role }}',{{ 'true' if u.is_active else 'false' }})"><i class="bi bi-pencil"></i></button>
+                {% if u.is_active %}
+                <form method="POST" action="{{ url_for('users_bp.deactivate_user', user_id=u.user_id) }}" style="display:inline;">
+                    <button type="submit" class="btn btn-outline btn-sm" style="color:#ef4444;" title="Deactivate" onclick="return confirm('Deactivate {{ u.name }}?')"><i class="bi bi-person-dash"></i></button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="text-align:center; padding:32px; color:#94a3b8;">No users found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal-backdrop" id="addUserModal">
+    <div class="modal-box">
+        <h5>Add New User</h5>
+        <form method="POST" action="{{ url_for('users_bp.create_user') }}">
+            <div class="form-group"><label class="form-label">Full Name</label><input type="text" name="name" class="form-input" required></div>
+            <div class="form-group"><label class="form-label">Email</label><input type="email" name="email" class="form-input" required></div>
+            <div class="form-group"><label class="form-label">Password</label><input type="password" name="password" class="form-input" required></div>
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select name="role" class="form-select">
+                    <option value="TESTER">TESTER</option>
+                    <option value="DEVELOPER">DEVELOPER</option>
+                    <option value="PROJECT_MANAGER">PROJECT_MANAGER</option>
+                    <option value="ADMIN">ADMIN</option>
+                </select>
+            </div>
+            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:16px;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('addUserModal').classList.remove('show')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save User</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal-backdrop" id="editUserModal">
+    <div class="modal-box">
+        <h5>Edit User</h5>
+        <form method="POST" id="editUserForm">
+            <div class="form-group"><label class="form-label">Name</label><input type="text" name="name" id="editName" class="form-input"></div>
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select name="role" id="editRole" class="form-select">
+                    <option value="TESTER">TESTER</option>
+                    <option value="DEVELOPER">DEVELOPER</option>
+                    <option value="PROJECT_MANAGER">PROJECT_MANAGER</option>
+                    <option value="ADMIN">ADMIN</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Active</label>
+                <select name="is_active" id="editActive" class="form-select">
+                    <option value="true">Active</option>
+                    <option value="false">Inactive</option>
+                </select>
+            </div>
+            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:16px;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('editUserModal').classList.remove('show')">Cancel</button>
+                <button type="submit" class="btn btn-success">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editUser(id, name, role, active) {
+    document.getElementById('editUserForm').action = '/users/' + id + '/edit';
+    document.getElementById('editName').value = name;
+    document.getElementById('editRole').value = role;
+    document.getElementById('editActive').value = active ? 'true' : 'false';
+    document.getElementById('editUserModal').classList.add('show');
+}
+document.querySelectorAll('.modal-backdrop').forEach(m => {
+    m.addEventListener('click', function(e) { if (e.target === this) this.classList.remove('show'); });
+});
+</script>
+{% endblock %}

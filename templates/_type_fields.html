@@ -1,0 +1,72 @@
+{# Type-specific fields. Shown or hidden by the Issue Type dropdown. #}
+{% set v = issue or {} %}
+<div style="grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Environment</label>
+        <input type="text" name="environment" class="form-input" placeholder="e.g. Windows 11, Chrome 128" value="{{ v.environment or '' }}">
+    </div>
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Business Impact</label>
+        <textarea name="business_impact" class="form-textarea" rows="2" data-feature-required="1">{{ v.business_impact or '' }}</textarea>
+    </div>
+</div>
+
+<div class="type-panel" data-type="Bug" style="grid-column:1/-1; display:none; grid-template-columns:1fr 1fr; gap:16px;">
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Steps to Reproduce *</label>
+        <textarea name="steps_to_reproduce" class="form-textarea" rows="3" data-required="1">{{ v.steps_to_reproduce or '' }}</textarea>
+    </div>
+    <div class="form-group">
+        <label class="form-label">Expected Result *</label>
+        <textarea name="expected_result" class="form-textarea" rows="2" data-required="1">{{ v.expected_result or '' }}</textarea>
+    </div>
+    <div class="form-group">
+        <label class="form-label">Actual Result *</label>
+        <textarea name="actual_result" class="form-textarea" rows="2" data-required="1">{{ v.actual_result or '' }}</textarea>
+    </div>
+</div>
+
+<div class="type-panel" data-type="Enhancement" style="grid-column:1/-1; display:none; grid-template-columns:1fr 1fr; gap:16px;">
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Expected Benefit *</label>
+        <textarea name="expected_benefit" class="form-textarea" rows="2" data-required="1">{{ v.expected_benefit or '' }}</textarea>
+    </div>
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Acceptance Criteria</label>
+        <textarea name="acceptance_criteria" class="form-textarea" rows="3">{{ v.acceptance_criteria or '' }}</textarea>
+    </div>
+</div>
+
+<div class="type-panel" data-type="Technical Debt" style="grid-column:1/-1; display:none; grid-template-columns:1fr 1fr; gap:16px;">
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Reason for Technical Debt *</label>
+        <textarea name="debt_reason" class="form-textarea" rows="2" data-required="1">{{ v.debt_reason or '' }}</textarea>
+    </div>
+    <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Impact if Not Fixed</label>
+        <textarea name="debt_impact" class="form-textarea" rows="2">{{ v.debt_impact or '' }}</textarea>
+    </div>
+</div>
+
+<div class="type-panel" data-type="Feature Request" style="grid-column:1/-1; display:none;">
+    <p style="font-size:13px; color:#64748b; margin:0;">Feature requests need a Business Impact (above). Describe the value the feature brings.</p>
+</div>
+
+<script>
+(function () {
+    var typeSelect = document.querySelector('select[name="issue_type"]');
+    if (!typeSelect) return;
+    function refresh() {
+        var chosen = typeSelect.value;
+        document.querySelectorAll('.type-panel').forEach(function (panel) {
+            var show = panel.dataset.type === chosen;
+            panel.style.display = show ? 'grid' : 'none';
+            panel.querySelectorAll('[data-required]').forEach(function (el) { el.required = show; });
+        });
+        var impact = document.querySelector('[data-feature-required]');
+        if (impact) impact.required = (chosen === 'Feature Request');
+    }
+    typeSelect.addEventListener('change', refresh);
+    refresh();
+})();
+</script>

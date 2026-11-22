@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}New Project{% endblock %}
+{% block page_title %}Create Project{% endblock %}
+
+{% block content %}
+<div style="max-width:600px;">
+    <div class="card" style="padding:32px;">
+        <h5 style="font-weight:700; margin-bottom:20px;">New Project</h5>
+        <form method="POST" action="{{ url_for('projects_bp.create_project') }}">
+            <div class="form-group">
+                <label class="form-label">Project Name *</label>
+                <input type="text" name="project_name" class="form-input" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea name="description" class="form-textarea" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Project Manager</label>
+                <select name="project_manager" class="form-select">
+                    <option value="">Unassigned</option>
+                    {% for m in managers %}
+                    <option value="{{ m.user_id }}">{{ m.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+                <a href="{{ url_for('projects_bp.projects_list') }}" class="btn btn-outline">Cancel</a>
+                <button type="submit" class="btn btn-primary">Create Project</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

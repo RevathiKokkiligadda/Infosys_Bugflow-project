@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>BugFlow - Error {{ code }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="success-wrapper">
+    <div class="success-card">
+        <div style="font-size:64px; margin-bottom:16px;">
+            {% if code == 403 %}🚫{% elif code == 404 %}🔍{% else %}⚠️{% endif %}
+        </div>
+        <h3>Error {{ code }}</h3>
+        <p style="color:#64748b; margin:8px 0 24px;">{{ message }}</p>
+        <a href="{{ url_for('dashboard_bp.dashboard') }}" class="btn btn-primary">← Back to Dashboard</a>
+    </div>
+</div>
+</body>
+</html>

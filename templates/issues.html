@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h4 style="font-weight:700;">{{ title }}</h4>
+    {% if current_user.role in ['ADMIN','PROJECT_MANAGER','TESTER'] %}
+    <a href="{{ url_for('issues_bp.create_issue') }}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> New Issue</a>
+    {% endif %}
+</div>
+
+<!-- Filter Bar -->
+<form method="GET" class="filter-bar">
+    <input type="text" name="search" class="form-input" placeholder="Search by title or ID…" value="{{ request.args.get('search','') }}" style="max-width:220px;">
+    <select name="project" class="form-select" style="max-width:180px;">
+        <option value="">All Projects</option>
+        {% for p in projects %}
+        <option value="{{ p.project_id }}" {% if request.args.get('project') == p.project_id %}selected{% endif %}>{{ p.project_name }}</option>
+        {% endfor %}
+    </select>
+    <select name="type" class="form-select" style="max-width:160px;">
+        <option value="">All Types</option>
+        {% for t in ['Bug','Feature Request','Enhancement','Support Ticket','Technical Debt'] %}
+        <option value="{{ t }}" {% if request.args.get('type') == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+    </select>
+    <select name="status" class="form-select" style="max-width:150px;">
+        <option value="">All Status</option>
+        {% for s in ['Open','In Progress','Testing','Resolved','Closed'] %}
+        <option value="{{ s }}" {% if request.args.get('status') == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+    </select>
+    <select name="priority" class="form-select" style="max-width:130px;">
+        <option value="">All Priority</option>
+        {% for p in ['P1','P2','P3','P4'] %}
+        <option value="{{ p }}" {% if request.args.get('priority') == p %}selected{% endif %}>{{ priority_labels[p] }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{{ request.path }}" class="btn btn-outline btn-sm">Clear</a>
+</form>
+
+<!-- Issues Table -->
+<div class="card" style="padding:0; overflow:hidden;">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th><th>Title</th><th>Project</th><th>Type</th><th>Module</th>
+                <th>Priority</th><th>Severity</th><th>Status</th>
+                <th>Assigned To</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for i in issues %}
+        <tr>
+            <td><strong>{{ i.issue_id }}</strong></td>
+            <td><a href="{{ url_for('issues_bp.issue_detail', issue_id=i.issue_id) }}" style="color:#334155; text-decoration:none; font-weight:500;">{{ i.title[:45] }}{% if i.title|length > 45 %}…{% endif %}</a></td>
+            <td style="font-size:13px; color:#64748b;">{{ i.project_name or '—' }}</td>
+            <td style="font-size:13px;">{{ i.issue_type }}</td>
+            <td style="font-size:13px;">{{ i.affected_module or '—' }}</td>
+            <td><span class="badge badge-{{ i.priority|lower }}">{{ priority_labels.get(i.priority, i.priority) }}</span></td>
+            <td style="font-size:13px;">{{ i.severity }}</td>
+            <td><span class="badge badge-{{ i.status|lower|replace(' ','') }}">{{ i.status }}</span></td>
+            <td style="font-size:13px;">{{ i.assigned_to_name }}</td>
+            <td>
+                <a href="{{ url_for('issues_bp.issue_detail', issue_id=i.issue_id) }}" class="btn btn-outline btn-sm" title="View"><i class="bi bi-eye"></i></a>
+                {% if current_user.role in ['ADMIN','PROJECT_MANAGER'] or (current_user.role == 'TESTER' and i.reported_by == current_user.user_id) %}
+                <a href="{{ url_for('issues_bp.edit_issue', issue_id=i.issue_id) }}" class="btn btn-outline btn-sm" title="Edit"><i class="bi bi-pencil"></i></a>
+                {% endif %}
+                {% if current_user.role in ['ADMIN','PROJECT_MANAGER'] %}
+                <button class="btn btn-outline btn-sm" title="Delete" onclick="confirmDelete('{{ i.issue_id }}', '{{ i.title|e }}')" style="color:#ef4444;"><i class="bi bi-trash"></i></button>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" style="text-align:center; padding:32px; color:#94a3b8;">No issues found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total > 0 %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+    <span class="page-info">Showing {{ start_num }}–{{ end_num }} of {{ total }} issues</span>
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="?page={{ page-1 }}&search={{ request.args.get('search','') }}&project={{ request.args.get('project','') }}&type={{ request.args.get('type','') }}&status={{ request.args.get('status','') }}&priority={{ request.args.get('priority','') }}">‹</a>
+        {% endif %}
+        {% for p in range(1, total_pages+1) %}
+            {% if p == page %}
+            <span class="active">{{ p }}</span>
+            {% elif p <= 3 or p > total_pages-3 or (p >= page-1 and p <= page+1) %}
+            <a href="?page={{ p }}&search={{ request.args.get('search','') }}&project={{ request.args.get('project','') }}&type={{ request.args.get('type','') }}&status={{ request.args.get('status','') }}&priority={{ request.args.get('priority','') }}">{{ p }}</a>
+            {% elif p == 4 or p == total_pages-3 %}
+            <span class="disabled">…</span>
+            {% endif %}
+        {% endfor %}
+        {% if page < total_pages %}
+        <a href="?page={{ page+1 }}&search={{ request.args.get('search','') }}&project={{ request.args.get('project','') }}&type={{ request.args.get('type','') }}&status={{ request.args.get('status','') }}&priority={{ request.args.get('priority','') }}">›</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Delete Confirmation Modal -->
+<div class="modal-backdrop" id="deleteModal">
+    <div class="modal-box">
+        <h5>⚠️ Delete Issue</h5>
+        <p>Are you sure you want to delete issue <strong id="delId"></strong>?</p>
+        <p style="color:#64748b; font-size:14px;" id="delTitle"></p>
+        <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+            <button class="btn btn-outline" onclick="document.getElementById('deleteModal').classList.remove('show')">Cancel</button>
+            <form id="delForm" method="POST" style="margin:0;">
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function confirmDelete(id, title) {
+    document.getElementById('delId').textContent = id;
+    document.getElementById('delTitle').textContent = title;
+    document.getElementById('delForm').action = '/issues/' + id + '/delete';
+    document.getElementById('deleteModal').classList.add('show');
+}
+// Close modal on backdrop click
+document.getElementById('deleteModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('show');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BugFlow - Login Successful</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="success-wrapper">
+    <div class="success-card">
+        <div class="success-icon">✅</div>
+        <h3>Login Successful</h3>
+        <p class="success-meta">Welcome back!</p>
+        <p class="success-meta" style="font-weight:600; color:#334155;">Role: {{ user_role }}</p>
+        <div class="token-badge">🔑 Token: Generated (JWT)</div>
+        <br>
+        <a href="{{ url_for('dashboard_bp.dashboard') }}" class="btn btn-primary" style="margin-top:16px;">
+            Go to Dashboard →
+        </a>
+    </div>
+</div>
+</body>
+</html>

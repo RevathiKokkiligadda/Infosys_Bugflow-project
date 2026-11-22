@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}{{ issue.issue_id }}{% endblock %}
+{% block page_title %}Issue Details{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+        <h4 style="font-weight:700; margin:0;">{{ issue.issue_id }}</h4>
+        <span class="badge badge-{{ issue.priority|lower }}">{{ priority_labels.get(issue.priority, issue.priority) }}</span>
+        <span class="badge badge-{{ issue.status|lower|replace(' ','') }}">{{ issue.status }}</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+        {% if can_edit %}
+        <a href="{{ url_for('issues_bp.edit_issue', issue_id=issue.issue_id) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        {% endif %}
+        {% if can_delete %}
+        <button class="btn btn-danger btn-sm" onclick="document.getElementById('deleteModal').classList.add('show')"><i class="bi bi-trash"></i> Delete</button>
+        {% endif %}
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:2fr 1fr; gap:20px;">
+    <!-- Left: Main content -->
+    <div>
+        <div class="card" style="padding:24px; margin-bottom:20px;">
+            <h5 style="font-weight:700; margin-bottom:12px;">{{ issue.title }}</h5>
+
+            <!-- Status Update -->
+            {% if can_change_status and allowed_transitions %}
+            <form method="POST" action="{{ url_for('issues_bp.update_status', issue_id=issue.issue_id) }}" style="display:flex; gap:8px; align-items:center; margin-bottom:20px; padding:12px; background:#f8fafc; border-radius:8px;">
+                <label style="font-size:13px; font-weight:600; white-space:nowrap;">Update Status:</label>
+                <select name="status" class="form-select" style="max-width:200px; padding:6px 10px;">
+                    {% for s in allowed_transitions %}
+                    <option value="{{ s }}">{{ s }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-success btn-sm">Update Status</button>
+            </form>
+            {% endif %}
+
+            <!-- Tabs: Description / Comments / History -->
+            <div class="tabs">
+                <a href="#" class="active" onclick="showTab('desc',this)">Description</a>
+                <a href="#" onclick="showTab('comments',this)">Comments ({{ comments|length }})</a>
+                <a href="#" onclick="showTab('attachments',this)">Attachments ({{ attachments|length }})</a>
+                <a href="#" onclick="showTab('history',this)">Activity History</a>
+            </div>
+            <div id="tab-desc">
+                <p style="color:#334155; line-height:1.7; white-space:pre-wrap;">{{ issue.description or 'No description provided.' }}</p>
+                {% if issue.steps_to_reproduce %}
+                <h6 style="font-weight:600; margin-top:16px;">Steps to Reproduce</h6>
+                <p style="color:#64748b; white-space:pre-wrap;">{{ issue.steps_to_reproduce }}</p>
+                {% endif %}
+                {% if issue.expected_result %}
+                <h6 style="font-weight:600; margin-top:12px;">Expected Result</h6>
+                <p style="color:#64748b;">{{ issue.expected_result }}</p>
+                {% endif %}
+                {% if issue.actual_result %}
+                <h6 style="font-weight:600; margin-top:12px;">Actual Result</h6>
+                <p style="color:#64748b;">{{ issue.actual_result }}</p>
+                {% endif %}
+            </div>
+            <div id="tab-comments" style="display:none;">
+                {% for c in comments %}
+                <div style="border-bottom:1px solid #e2e8f0; padding:12px 0;">
+                    <div style="font-size:13px; color:#64748b;">
+                        <strong style="color:#0f172a;">{{ c.author_name or 'Unknown' }}</strong>
+                        &middot; {{ c.created_at.strftime('%b %d, %Y %I:%M %p') if c.created_at else '' }}
+                    </div>
+                    <div style="margin-top:6px; white-space:pre-wrap;">{{ c.body }}</div>
+                </div>
+                {% else %}
+                <p style="color:#94a3b8; padding:12px 0;">No comments yet.</p>
+                {% endfor %}
+
+                <form method="POST" action="{{ url_for('collab_bp.add_comment', issue_id=issue.issue_id) }}" style="margin-top:16px;">
+                    <textarea name="body" class="form-textarea" rows="3" placeholder="Write a comment..." required></textarea>
+                    <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px;">Post comment</button>
+                </form>
+
+            </div>
+            <div id="tab-attachments" style="display:none;">
+                {% for a in attachments %}
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #e2e8f0;">
+                    <div>
+                        <a href="{{ url_for('collab_bp.download_attachment', attachment_id=a.attachment_id) }}" style="font-weight:600;">{{ a.original_name }}</a>
+                        <div style="font-size:12px; color:#64748b; margin-top:2px;">
+                            {{ (a.size_bytes or 0) // 1024 }} KB &middot;
+                            {{ a.uploaded_at.strftime('%b %d, %Y %I:%M %p') if a.uploaded_at else '' }} &middot;
+                            {{ a.uploader_name or 'Unknown' }}
+                        </div>
+                    </div>
+                    <a class="btn btn-outline btn-sm" href="{{ url_for('collab_bp.download_attachment', attachment_id=a.attachment_id) }}">Download</a>
+                </div>
+                {% else %}
+                <p style="color:#94a3b8; padding:12px 0;">No attachments yet.</p>
+                {% endfor %}
+                <form method="POST" enctype="multipart/form-data"
+                      action="{{ url_for('collab_bp.upload_attachment', issue_id=issue.issue_id) }}" style="margin-top:16px;">
+                    <input type="file" name="file" required>
+                    <button type="submit" class="btn btn-primary btn-sm">Upload File</button>
+                    <div style="font-size:12px; color:#64748b; margin-top:4px;">Allowed: png, jpg, gif, pdf, txt, log, csv. Max 5 MB.</div>
+                </form>
+            </div>
+            <div id="tab-history" style="display:none;">
+                {% for h in activity %}
+                <div style="display:flex; gap:12px; padding:12px 0; border-bottom:1px solid #e2e8f0; font-size:14px;">
+                    <div style="width:8px; height:8px; border-radius:50%; background:#2563eb; margin-top:7px; flex-shrink:0;"></div>
+                    <div style="flex:1;">
+                        {% if h.action == 'created' %}Issue created by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% elif h.action == 'commented' %}Comment added by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% elif h.action == 'attachment_added' %}Attachment added by <strong>{{ h.actor_name or 'System' }}</strong>: <em>{{ h.new_value }}</em>
+                        {% elif h.action == 'status_changed' %}Status changed from <em>{{ h.old_value }}</em> to <em>{{ h.new_value }}</em> by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% elif h.action == 'assigned' %}{% if h.old_value == 'Unassigned' %}Assigned to <strong>{{ h.new_value }}</strong>{% else %}Reassigned from <em>{{ h.old_value }}</em> to <strong>{{ h.new_value }}</strong>{% endif %} by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% elif h.action == 'sprint_assigned' %}Added to sprint <em>{{ h.new_value }}</em> by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% elif h.action == 'sprint_removed' %}Removed from sprint <em>{{ h.old_value }}</em> by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% elif h.action == 'automation' %}<em>Automatic:</em> {{ h.new_value }}
+                        {% else %}{{ h.field_name }} changed from <em>{{ h.old_value or '—' }}</em> to <em>{{ h.new_value or '—' }}</em> by <strong>{{ h.actor_name or 'System' }}</strong>
+                        {% endif %}
+                        <div style="font-size:12px; color:#64748b; margin-top:3px;">{{ h.created_at.strftime('%b %d, %Y %I:%M %p') if h.created_at else '' }}</div>
+                    </div>
+                </div>
+                {% else %}
+                <p style="color:#94a3b8; padding:12px 0;">No activity recorded yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Meta info -->
+    <div>
+        <div class="card" style="padding:24px; margin-bottom:20px;">
+            <h6 style="font-weight:700; margin-bottom:16px;">Details</h6>
+            <table style="width:100%; font-size:14px;">
+                <tr><td style="color:#64748b; padding:6px 0; width:40%;">Project</td><td style="font-weight:500;">{{ issue.project_name or '—' }}</td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Type</td><td>{{ issue.issue_type }}</td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Priority</td><td><span class="badge badge-{{ issue.priority|lower }}">{{ priority_labels.get(issue.priority, issue.priority) }}</span></td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Severity</td><td>{{ issue.severity }}</td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Status</td><td><span class="badge badge-{{ issue.status|lower|replace(' ','') }}">{{ issue.status }}</span></td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Assignee</td><td>{{ issue.assigned_to_name }}</td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Reporter</td><td>{{ issue.reported_by_name or '—' }}</td></tr>
+                {% if issue.environment %}<tr><td style="color:#64748b; padding:6px 0;">Environment</td><td>{{ issue.environment }}</td></tr>{% endif %}
+                {% if issue.component %}<tr><td style="color:#64748b; padding:6px 0;">Component</td><td>{{ issue.component }}</td></tr>{% endif %}
+                {% if issue.expected_benefit %}<tr><td style="color:#64748b; padding:6px 0;">Expected Benefit</td><td>{{ issue.expected_benefit }}</td></tr>{% endif %}
+                {% if issue.acceptance_criteria %}<tr><td style="color:#64748b; padding:6px 0;">Acceptance Criteria</td><td>{{ issue.acceptance_criteria }}</td></tr>{% endif %}
+                {% if issue.debt_reason %}<tr><td style="color:#64748b; padding:6px 0;">Reason for Technical Debt</td><td>{{ issue.debt_reason }}</td></tr>{% endif %}
+                {% if issue.debt_impact %}<tr><td style="color:#64748b; padding:6px 0;">Impact if Not Fixed</td><td>{{ issue.debt_impact }}</td></tr>{% endif %}
+                {% if issue.business_impact %}<tr><td style="color:#64748b; padding:6px 0;">Business Impact</td><td>{{ issue.business_impact }}</td></tr>{% endif %}
+                <tr><td style="color:#64748b; padding:6px 0;">Created</td><td>{{ issue.created_date or '—' }}</td></tr>
+                <tr><td style="color:#64748b; padding:6px 0;">Updated</td><td>{{ issue.updated_date or '—' }}</td></tr>
+                {% if issue.closed_date %}<tr><td style="color:#64748b; padding:6px 0;">Closed</td><td>{{ issue.closed_date }}</td></tr>{% endif %}
+            </table>
+        </div>
+
+        <!-- GitHub commits -->
+        <div class="card" style="padding:24px; margin-bottom:20px;">
+            <h6 style="font-weight:700; margin-bottom:12px;">GitHub Commits</h6>
+            {% for c in commits %}
+            <div style="padding:8px 0; border-bottom:1px solid #e2e8f0; font-size:13px;">
+                <code>{{ c.commit_sha[:7] }}</code> {{ (c.message or '').splitlines()[0] if c.message else '' }}
+                <div style="color:#64748b; font-size:12px; margin-top:2px;">
+                    {{ c.author or 'Unknown' }}
+                    {% if c.committed_at %}&middot; {{ c.committed_at.strftime('%b %d, %Y %I:%M %p') }}{% endif %}
+                    {% if c.commit_url %}&middot; <a href="{{ c.commit_url }}" target="_blank">View on GitHub</a>{% endif %}
+                </div>
+            </div>
+            {% else %}
+            <p style="color:#94a3b8; font-size:13px; margin:0;">No commits linked yet. Mention the issue ID (for example BUG-00012) in a commit message.</p>
+            {% endfor %}
+        </div>
+
+        <!-- Status workflow -->
+        <div class="card" style="padding:24px; margin-bottom:20px;">
+            <h6 style="font-weight:700; margin-bottom:16px;">Status Workflow</h6>
+            {% set steps = ['Open', 'In Progress', 'Testing', 'Resolved', 'Closed'] %}
+            {% set current_idx = steps.index(issue.status) if issue.status in steps else 0 %}
+            <div style="display:flex; justify-content:space-between; font-size:12px; text-align:center;">
+                {% for step in steps %}
+                <div data-step="{{ step }}" style="flex:1;">
+                    <div style="width:14px; height:14px; border-radius:50%; margin:0 auto 6px;
+                                background: {{ '#2563eb' if loop.index0 == current_idx else ('#93c5fd' if loop.index0 < current_idx else '#e2e8f0') }};"></div>
+                    <div style="{{ 'font-weight:700; color:#2563eb;' if loop.index0 == current_idx else 'color:#64748b;' }}">{{ step }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Assign Modal Trigger -->
+        {% if can_assign %}
+        <div class="card" style="padding:24px;">
+            <h6 style="font-weight:700; margin-bottom:12px;">Assign Issue</h6>
+            <form method="POST" action="{{ url_for('issues_bp.assign_issue', issue_id=issue.issue_id) }}">
+                <div class="form-group">
+                    <label class="form-label">Assign To (Developer)</label>
+                    <select name="assigned_to" class="form-select">
+                        <option value="">Unassigned</option>
+                        {% for d in developers %}
+                        <option value="{{ d.user_id }}" {% if issue.assigned_to == d.user_id %}selected{% endif %}>{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="width:100%; justify-content:center;">Assign</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Delete Modal -->
+{% if can_delete %}
+<div class="modal-backdrop" id="deleteModal">
+    <div class="modal-box">
+        <h5>⚠️ Delete Issue</h5>
+        <p>Are you sure you want to delete <strong>{{ issue.issue_id }}</strong>?</p>
+        <p style="color:#64748b; font-size:14px;">{{ issue.title }}</p>
+        <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+            <button class="btn btn-outline" onclick="document.getElementById('deleteModal').classList.remove('show')">Cancel</button>
+            <form method="POST" action="{{ url_for('issues_bp.delete_issue', issue_id=issue.issue_id) }}" style="margin:0;">
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showTab(name, el) {
+    document.querySelectorAll('[id^="tab-"]').forEach(d => d.style.display = 'none');
+    document.querySelectorAll('.tabs a').forEach(a => a.classList.remove('active'));
+    document.getElementById('tab-' + name).style.display = 'block';
+    el.classList.add('active');
+}
+if (location.hash === '#comments') { document.querySelector('.tabs a:nth-child(2)')?.click(); }
+if (location.hash === '#attachments') { document.querySelector('.tabs a:nth-child(3)')?.click(); }
+document.getElementById('deleteModal')?.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('show');
+});
+</script>
+{% endblock %}

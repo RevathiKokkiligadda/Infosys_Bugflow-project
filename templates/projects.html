@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% block page_title %}Projects{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h4 style="font-weight:700;">Projects</h4>
+    {% if can_manage %}
+    <a href="{{ url_for('projects_bp.create_project') }}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> New Project</a>
+    {% endif %}
+</div>
+
+<div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap:16px;">
+    {% for p in projects %}
+    <div class="card" style="padding:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:start;">
+            <div>
+                <h5 style="font-weight:700; color:#3b82f6; margin-bottom:4px;">{{ p.project_name }}</h5>
+                <p style="font-size:13px; color:#64748b; margin-bottom:12px;">{{ p.description or 'No description' }}</p>
+            </div>
+            {% if can_manage %}
+            <a href="{{ url_for('projects_bp.edit_project', project_id=p.project_id) }}" class="btn btn-outline btn-sm"><i class="bi bi-pencil"></i></a>
+            {% endif %}
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:13px; color:#64748b; border-top:1px solid #f1f5f9; padding-top:12px;">
+            <span><strong>ID:</strong> {{ p.project_id }}</span>
+            <span><strong>Manager:</strong> {{ p.manager_name or 'Unassigned' }}</span>
+            <span class="badge badge-{{ 'resolved' if p.status == 'Active' else 'closed' }}">{{ p.status }}</span>
+        </div>
+    </div>
+    {% else %}
+    <div class="card" style="padding:32px; text-align:center; color:#94a3b8;">No projects found.</div>
+    {% endfor %}
+</div>
+{% endblock %}

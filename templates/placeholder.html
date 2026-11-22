@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ feature }}{% endblock %}
+{% block page_title %}{{ feature }}{% endblock %}
+
+{% block content %}
+<div style="text-align:center; padding:80px 20px;">
+    <i class="bi bi-hourglass-split" style="font-size:64px; color:#94a3b8;"></i>
+    <h3 style="font-weight:700; margin-top:16px;">{{ feature }}</h3>
+    <p style="color:#64748b; font-size:16px; margin-top:8px;">Coming in a later milestone</p>
+    <a href="{{ url_for('dashboard_bp.dashboard') }}" class="btn btn-primary" style="margin-top:24px;">← Back to Dashboard</a>
+</div>
+{% endblock %}

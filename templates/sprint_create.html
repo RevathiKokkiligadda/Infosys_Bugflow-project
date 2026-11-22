@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}New Sprint{% endblock %}
+{% block page_title %}New Sprint{% endblock %}
+{% block content %}
+<div class="card" style="padding:24px; max-width:520px;">
+    <form method="POST" action="{{ url_for('sprints_bp.sprint_create') }}">
+        <div class="form-group">
+            <label class="form-label">Sprint name *</label>
+            <input type="text" name="name" class="form-input" required placeholder="e.g. Sprint 1 - Login fixes">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Start date *</label>
+            <input type="date" name="start_date" class="form-input" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">End date *</label>
+            <input type="date" name="end_date" class="form-input" required>
+        </div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+            <a class="btn btn-outline" href="{{ url_for('sprints_bp.sprint_list') }}">Cancel</a>
+            <button type="submit" class="btn btn-primary">Create sprint</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

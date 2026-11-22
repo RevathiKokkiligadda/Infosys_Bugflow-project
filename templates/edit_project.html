@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ project.project_id }}{% endblock %}
+{% block page_title %}Edit Project{% endblock %}
+
+{% block content %}
+<div style="max-width:600px;">
+    <div class="card" style="padding:32px;">
+        <h5 style="font-weight:700; margin-bottom:20px;">Edit Project: {{ project.project_id }}</h5>
+        <form method="POST" action="{{ url_for('projects_bp.edit_project', project_id=project.project_id) }}">
+            <div class="form-group">
+                <label class="form-label">Project Name</label>
+                <input type="text" name="project_name" class="form-input" value="{{ project.project_name }}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea name="description" class="form-textarea" rows="3">{{ project.description or '' }}</textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Project Manager</label>
+                <select name="project_manager" class="form-select">
+                    <option value="">Unassigned</option>
+                    {% for m in managers %}
+                    <option value="{{ m.user_id }}" {% if project.project_manager == m.user_id %}selected{% endif %}>{{ m.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select">
+                    <option value="Active" {% if project.status == 'Active' %}selected{% endif %}>Active</option>
+                    <option value="Completed" {% if project.status == 'Completed' %}selected{% endif %}>Completed</option>
+                    <option value="On Hold" {% if project.status == 'On Hold' %}selected{% endif %}>On Hold</option>
+                </select>
+            </div>
+            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+                <a href="{{ url_for('projects_bp.projects_list') }}" class="btn btn-outline">Cancel</a>
+                <button type="submit" class="btn btn-success">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
