@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+<p style="color:#64748b; font-size:14px;">Current configuration of BugFlow. These values are read-only here. To change them, edit the .env file and restart the server.</p>
+
+<div class="card" style="padding:0; margin-bottom:16px;">
+    <table style="width:100%; font-size:14px;">
+        <thead><tr><th style="width:38%;">Setting</th><th>Value</th></tr></thead>
+        <tbody>
+        {% for name, value in rows %}
+        <tr><td>{{ name }}</td><td>{{ value }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card" style="padding:16px;">
+    <h6 style="font-weight:700;">Data in the system</h6>
+    <div style="font-size:14px;">Users: <strong>{{ totals.users }}</strong> &middot; Projects: <strong>{{ totals.projects }}</strong> &middot; Issues: <strong>{{ totals.issues }}</strong></div>
+</div>
+{% endblock %}

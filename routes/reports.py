@@ -7,6 +7,7 @@ import csv
 import io
 from flask import Blueprint, request, render_template, Response, jsonify
 from auth import login_required, roles_required, get_current_user
+from utils import int_arg
 import db
 import permissions as perms
 
@@ -43,7 +44,7 @@ def reports_page():
     """, params)
 
     # Detail table (paginated)
-    page = max(1, int(request.args.get("page", 1)))
+    page = int_arg("page", 1)
     offset = (page - 1) * 20
     issues = db.query(f"""
         SELECT i.issue_id, i.title, i.issue_type, i.priority, i.status,

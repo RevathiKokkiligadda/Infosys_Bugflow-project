@@ -2,6 +2,7 @@
 {% block title %}New Sprint{% endblock %}
 {% block page_title %}New Sprint{% endblock %}
 {% block content %}
+<p style="color:#64748b; font-size:14px;">Give the sprint a name and its start and end dates. The end date cannot be before the start date. After saving, add issues from the Backlog.</p>
 <div class="card" style="padding:24px; max-width:520px;">
     <form method="POST" action="{{ url_for('sprints_bp.sprint_create') }}">
         <div class="form-group">

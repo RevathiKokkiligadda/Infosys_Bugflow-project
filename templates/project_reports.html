@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Project Reports{% endblock %}
+{% block page_title %}Project Reports{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <div style="font-size:14px; color:#64748b;">Totals, bug fix rate, resolution time and monthly productivity</div>
+    <div style="display:flex; gap:8px;">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('project_reports_bp.project_report_csv') }}">Download project report (CSV)</a>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('project_reports_bp.productivity_csv') }}">Download productivity (CSV)</a>
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:16px;">
+    <div class="card" style="padding:16px;"><div style="font-size:12px; color:#64748b;">Total issues</div>
+        <div id="rep-total" style="font-size:26px; font-weight:700;">{{ summary.total }}</div></div>
+    <div class="card" style="padding:16px;"><div style="font-size:12px; color:#64748b;">Bug fix rate</div>
+        <div id="rep-fixrate" style="font-size:26px; font-weight:700;">{{ fix.fix_rate_pct }}%</div>
+        <div style="font-size:12px; color:#64748b;">{{ fix.fixed }} of {{ fix.bugs }} bugs fixed</div></div>
+    <div class="card" style="padding:16px;"><div style="font-size:12px; color:#64748b;">Average resolution time</div>
+        <div id="rep-avg" style="font-size:26px; font-weight:700;">{{ resolution.average_days if resolution.average_days is not none else '-' }} days</div></div>
+    <div class="card" style="padding:16px;"><div style="font-size:12px; color:#64748b;">Pending issues</div>
+        <div id="rep-pending" style="font-size:26px; font-weight:700;">{{ summary.pending }}</div></div>
+</div>
+
+<div class="card" style="padding:0; margin-bottom:16px;">
+    <h6 style="font-weight:700; padding:14px 16px 0;">By project</h6>
+    <table style="width:100%; font-size:14px;">
+        <thead><tr><th>Project</th><th>Total</th><th>Open</th><th>In progress</th><th>Completed</th><th>Bug fix rate</th><th>Avg resolution (days)</th></tr></thead>
+        <tbody>
+        {% for p in projects %}
+        <tr><td>{{ p.project_name }}</td><td>{{ p.total }}</td><td>{{ p.open }}</td><td>{{ p.in_progress }}</td>
+            <td>{{ p.completed }}</td><td>{{ p.fix_rate_pct }}%</td>
+            <td>{{ p.avg_resolution_days if p.avg_resolution_days is not none else '-' }}</td></tr>
+        {% else %}
+        <tr><td colspan="7" style="color:#94a3b8; padding:16px;">No projects yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card" style="padding:0;">
+    <h6 style="font-weight:700; padding:14px 16px 0;">Monthly productivity (issues resolved per person, last 12 months)</h6>
+    <table style="width:100%; font-size:14px;">
+        <thead><tr><th>Month</th><th>Person</th><th>Role</th><th>Issues resolved</th></tr></thead>
+        <tbody>
+        {% for r in productivity %}
+        <tr><td>{{ r.month }}</td><td>{{ r.name }}</td><td>{{ r.role|replace('_', ' ')|capitalize }}</td><td>{{ r.resolved }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" style="color:#94a3b8; padding:16px;">No resolved issues in the last 12 months.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

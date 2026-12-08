@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Security{% endblock %}
+{% block page_title %}Security Testing Dashboard{% endblock %}
+{% block content %}
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div style="font-size:14px; color:#64748b;">Monitor and validate application security</div>
+    {% if report.score == 100 %}
+    <div id="scan-status" style="background:#dcfce7; border:1px solid #86efac; color:#166534; padding:10px 14px; border-radius:10px; font-weight:600;">
+        &#10003; Security scan completed: all checks passed</div>
+    {% else %}
+    <div id="scan-status" style="background:#fef3c7; border:1px solid #fcd34d; color:#92400e; padding:10px 14px; border-radius:10px; font-weight:600;">
+        Some security checks need attention</div>
+    {% endif %}
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:16px;">
+    <div style="background:#e0ecff; border-radius:12px; padding:16px;">
+        <div style="font-size:12px; color:#1e40af;">Security Score</div>
+        <div id="kpi-score" style="font-size:28px; font-weight:700; color:#1e3a8a;">{{ report.score }}%</div>
+        <div style="font-size:12px; color:#1e40af;">{{ report.checks|selectattr('passed')|list|length }} of {{ report.checks|length }} checks passed</div>
+    </div>
+    <div style="background:#fde2e2; border-radius:12px; padding:16px;">
+        <div style="font-size:12px; color:#b91c1c;">Threats Detected (24 hours)</div>
+        <div id="kpi-threats" style="font-size:28px; font-weight:700; color:#991b1b;">{{ counts.threats }}</div>
+        <div style="font-size:12px; color:#991b1b;">{{ 'No threats found' if counts.threats == 0 else 'Blocked events in the last day' }}</div>
+    </div>
+    <div style="background:#dcfce7; border-radius:12px; padding:16px;">
+        <div style="font-size:12px; color:#15803d;">Auth Failures (7 days)</div>
+        <div id="kpi-auth" style="font-size:28px; font-weight:700; color:#166534;">{{ counts.auth_failures }}</div>
+        <div style="font-size:12px; color:#166534;">{{ counts.auth_change }}</div>
+    </div>
+    <div style="background:#ede9fe; border-radius:12px; padding:16px;">
+        <div style="font-size:12px; color:#6d28d9;">Secure Endpoints</div>
+        <div id="kpi-endpoints" style="font-size:28px; font-weight:700; color:#5b21b6;">{{ report.secure_pct }}%</div>
+        <div style="font-size:12px; color:#5b21b6;">Protected pages refuse anonymous visitors</div>
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1.4fr; gap:14px; margin-bottom:16px;">
+    <div class="card" style="padding:16px;">
+        <h6 style="font-weight:700;">Security Checks</h6>
+        {% for c in report.checks %}
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid #e2e8f0; font-size:14px;">
+            <div>
+                <div>{{ c.name }}</div>
+                <div style="font-size:12px; color:#64748b;">{{ c.detail }}</div>
+            </div>
+            {% if c.passed %}
+            <span style="background:#dcfce7; color:#166534; padding:3px 10px; border-radius:999px; font-size:12px;">Passed</span>
+            {% else %}
+            <span style="background:#fee2e2; color:#991b1b; padding:3px 10px; border-radius:999px; font-size:12px;">Failed</span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    <div class="card" style="padding:16px;">
+        <h6 style="font-weight:700;">Role Access Test</h6>
+        <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Each role's pages and API calls checked against the access rules</div>
+        <canvas id="chart-roles" height="150"></canvas>
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1.4fr; gap:14px;">
+    <div class="card" style="padding:16px;">
+        <h6 style="font-weight:700;">Access Control Validation</h6>
+        <table style="width:100%; font-size:14px;">
+            <thead><tr><th>Role</th><th>Permissions</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for r in report.roles %}
+            <tr>
+                <td>{{ r.label }}</td>
+                <td>{{ r.summary }}</td>
+                <td>{% if r.valid %}<span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:12px;">Valid</span>{% else %}<span style="background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:999px; font-size:12px;">Check</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card" style="padding:16px;">
+        <h6 style="font-weight:700;">Recent Security Events</h6>
+        <table style="width:100%; font-size:13px;">
+            <thead><tr><th>Date &amp; Time</th><th>Event</th><th>Details</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for e in events %}
+            <tr>
+                <td>{{ e.event_time.strftime('%b %d, %H:%M') if e.event_time else '' }}</td>
+                <td>{{ e.event_type.replace('_', ' ')|capitalize }}</td>
+                <td>{{ e.details }}</td>
+                <td>{% if e.status == 'Blocked' %}<span style="background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:999px; font-size:12px;">Blocked</span>
+                    {% elif e.status == 'Allowed' %}<span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:12px;">Allowed</span>
+                    {% else %}<span style="background:#dbeafe; color:#1e40af; padding:2px 8px; border-radius:999px; font-size:12px;">{{ e.status }}</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:#94a3b8;">No security events recorded yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    new Chart(document.getElementById('chart-roles'), {
+        type: 'bar',
+        data: {
+            labels: {{ report.roles|map(attribute='label')|list|tojson }},
+            datasets: [{ label: 'Access tests passed (%)',
+                         data: {{ report.roles|map(attribute='percent')|list|tojson }},
+                         backgroundColor: ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'] }]
+        },
+        options: { plugins: { legend: { display: false } },
+                   scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+});
+</script>
+{% endblock %}

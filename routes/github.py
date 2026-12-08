@@ -40,6 +40,7 @@ def _sync_status(issue_id, sha):
         "UPDATE issues SET status = 'Testing', updated_date = CURRENT_DATE "
         "WHERE issue_id = %s AND status = 'In Progress'", (issue_id,))
     if moved:
+        log_activity(issue_id, None, "status_changed", "Status", "In Progress", "Testing")
         log_activity(issue_id, None, "automation", "Status", "In Progress",
                      f"Moved to Testing by commit {sha[:7]}")
     return bool(moved)

@@ -3,6 +3,7 @@ db.py – PostgreSQL connection helper using psycopg2.
 Every function opens its own connection (simple for a student project).
 Uses RealDictCursor so rows come back as dictionaries.
 """
+import os
 import threading
 
 import psycopg2
@@ -14,6 +15,9 @@ import config
 # Opening a new connection is slow, especially on Windows, so this keeps responses fast.
 _pool = None
 _pool_lock = threading.Lock()
+# Maximum connections open at once. Requests beyond this wait for a free connection (up to 15 s).
+MAX_CONNECTIONS = int(os.getenv("BUGFLOW_DB_POOL_SIZE", "20"))
+_slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
 
 
 def _get_pool():
@@ -21,7 +25,7 @@ def _get_pool():
     with _pool_lock:
         if _pool is None:
             _pool = pg_pool.ThreadedConnectionPool(
-                1, 10,
+                1, MAX_CONNECTIONS,
                 dbname=config.DB_NAME,
                 user=config.DB_USER,
                 password=config.DB_PASSWORD,
@@ -32,8 +36,14 @@ def _get_pool():
 
 
 def _borrow():
-    """Take a connection from the pool."""
-    return _get_pool().getconn()
+    """Take a connection from the pool, waiting for a free one if all are in use."""
+    if not _slots.acquire(timeout=15):
+        raise RuntimeError("The database is busy. Please try again.")
+    try:
+        return _get_pool().getconn()
+    except Exception:
+        _slots.release()
+        raise
 
 
 def _release(conn):
@@ -42,7 +52,10 @@ def _release(conn):
         conn.rollback()
     except Exception:
         pass
-    _get_pool().putconn(conn)
+    try:
+        _get_pool().putconn(conn)
+    finally:
+        _slots.release()
 
 
 def get_conn():

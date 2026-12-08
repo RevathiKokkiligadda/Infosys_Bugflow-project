@@ -119,6 +119,11 @@ def roles_required(*allowed_roles):
     def decorator(f):
         @wraps(f)
         def decorated(*args, **kwargs):
+            denied_user = get_current_user()
+            if denied_user and denied_user["role"] not in allowed_roles:
+                from security_log import log_event
+                log_event("role_access", "Blocked", f"Denied {request.path} to {denied_user['role']}",
+                          actor_id=denied_user["user_id"], actor_email=denied_user["email"])
             user = get_current_user()
             if not user or user["role"] not in allowed_roles:
                 if _is_api():

@@ -8,6 +8,7 @@ from flask import (
     flash, jsonify, abort,
 )
 from auth import login_required, roles_required, get_current_user
+from utils import int_arg
 import db
 import permissions as perms
 
@@ -74,7 +75,7 @@ def _build_issues_query(user, extra_where="", extra_params=()):
     issue_type = request.args.get("type", "").strip()
     status = request.args.get("status", "").strip()
     priority = request.args.get("priority", "").strip()
-    page = max(1, int(request.args.get("page", 1)))
+    page = int_arg("page", 1)
 
     where_clauses = []
     params = list(extra_params)
@@ -154,17 +155,10 @@ def my_issues():
     elif tab == "resolved":
         extra_where = "i.status = 'Resolved'"
 
-    where = "i.assigned_to = %s"
-    if extra_where:
-        where += f" AND {extra_where}"
-
-    result = _build_issues_query(user, extra_where="", extra_params=())
-    # Override with assigned_to filter (DEV already has it, but make explicit)
     projects = db.query("SELECT project_id, project_name FROM projects ORDER BY project_name")
 
-    # Rebuild with explicit assignment filter for non-dev roles too
     search = request.args.get("search", "").strip()
-    page_num = max(1, int(request.args.get("page", 1)))
+    page_num = int_arg("page", 1)
     clauses = ["i.assigned_to = %s"]
     params = [user["user_id"]]
     if extra_where:
@@ -435,6 +429,8 @@ def api_create_issue():
     description = (data.get("description") or "").strip()
     if not title or not description:
         return jsonify({"error": "Title and description are required"}), 400
+    if len(title) > 200:
+        return jsonify({"error": "Title must be 200 characters or fewer"}), 400
 
     issue_type = data.get("issue_type", "Bug")
     if issue_type not in ISSUE_TYPES:
@@ -524,6 +520,8 @@ def api_edit_issue(issue_id):
         return jsonify({"error": "You do not have permission to edit this issue"}), 403
 
     data = request.get_json(silent=True) or {}
+    if len(str(data.get("title", ""))) > 200:
+        return jsonify({"error": "Title must be 200 characters or fewer"}), 400
     merged = {field: issue.get(field) for field in ALL_DETAIL_FIELDS}
     merged.update(data)
     issue_type = data.get("issue_type", issue["issue_type"])
@@ -635,6 +633,9 @@ def api_update_status(issue_id):
     issue = db.query("SELECT * FROM issues WHERE issue_id = %s", (issue_id,), one=True)
     if not issue:
         return jsonify({"error": "Issue not found"}), 404
+
+    if not perms.can_view_issue(user, issue):
+        return jsonify({"error": "You do not have access to this issue"}), 403
 
     data = request.get_json(silent=True) or {}
     new_status = (data.get("status") or "").strip()

@@ -169,3 +169,50 @@ def dashboard_data(project_id=None):
         "projects": db.query("SELECT project_id, project_name FROM projects ORDER BY project_name"),
         "selected_project": project_id,
     }
+
+
+def monthly_productivity(months=12):
+    """Issues each developer or tester resolved per month (by resolution date), for the last N months."""
+    rows = db.query("""
+        SELECT u.name, u.role, TO_CHAR(i.resolution_date, 'YYYY-MM') AS month, COUNT(*) AS resolved
+        FROM issues i JOIN users u ON u.user_id = i.assigned_to
+        WHERE i.resolution_date IS NOT NULL
+          AND i.resolution_date >= (CURRENT_DATE - (%s * INTERVAL '1 month'))
+        GROUP BY u.name, u.role, TO_CHAR(i.resolution_date, 'YYYY-MM')
+        ORDER BY month, u.name""", (months,))
+    return [dict(r) for r in rows]
+
+
+def bug_fix_rate(project_id=None):
+    """Share of bug reports that are resolved or closed, overall and per project."""
+    where, params = _scope(project_id)
+    and_clause = "AND" if where else "WHERE"
+    row = db.query(f"""SELECT COUNT(*) AS bugs,
+                              COUNT(*) FILTER (WHERE status IN ('Resolved','Closed')) AS fixed
+                       FROM issues {where} {and_clause} issue_type = 'Bug'""", params, one=True)
+    bugs, fixed = row["bugs"], row["fixed"]
+    return {"bugs": bugs, "fixed": fixed,
+            "fix_rate_pct": round(100.0 * fixed / bugs, 1) if bugs else 0.0}
+
+
+def project_report():
+    """One row per project: totals, fix rate, and average resolution time in days."""
+    rows = db.query("""
+        SELECT p.project_id, p.project_name,
+               COUNT(i.issue_id) AS total,
+               COUNT(i.issue_id) FILTER (WHERE i.status = 'Open') AS open,
+               COUNT(i.issue_id) FILTER (WHERE i.status IN ('In Progress','Testing')) AS in_progress,
+               COUNT(i.issue_id) FILTER (WHERE i.status IN ('Resolved','Closed')) AS completed,
+               COUNT(i.issue_id) FILTER (WHERE i.issue_type = 'Bug') AS bugs,
+               COUNT(i.issue_id) FILTER (WHERE i.issue_type = 'Bug'
+                                         AND i.status IN ('Resolved','Closed')) AS bugs_fixed,
+               ROUND(AVG(i.resolution_date - i.created_date)::numeric, 1) AS avg_resolution_days
+        FROM projects p LEFT JOIN issues i ON i.project_id = p.project_id
+        GROUP BY p.project_id, p.project_name
+        ORDER BY p.project_name""")
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["fix_rate_pct"] = round(100.0 * d["bugs_fixed"] / d["bugs"], 1) if d["bugs"] else 0.0
+        out.append(d)
+    return out

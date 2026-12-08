@@ -25,6 +25,9 @@ from routes.collaboration import collab_bp
 from routes.sprints import sprints_bp
 from routes.admin_dashboard import admin_bp
 from routes.github import github_bp
+from routes.security import security_bp
+from routes.settings import settings_bp
+from routes.project_reports import project_reports_bp
 
 
 def create_app():
@@ -48,6 +51,9 @@ def create_app():
     app.register_blueprint(sprints_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(github_bp)
+    app.register_blueprint(security_bp)
+    app.register_blueprint(settings_bp)
+    app.register_blueprint(project_reports_bp)
 
     # Home route → redirect to dashboard (or login)
     @app.route("/")

@@ -7,6 +7,7 @@ Uses a hardcoded whitelist for table names (no SQL injection via table name).
 import math
 from flask import Blueprint, request, render_template
 from auth import login_required, roles_required
+from utils import int_arg
 import db
 import config
 
@@ -49,7 +50,7 @@ def database_page():
         active_tab = "users"
 
     tbl = TABLE_WHITELIST[active_tab]
-    page = max(1, int(request.args.get("page", 1)))
+    page = int_arg("page", 1)
     offset = (page - 1) * PAGE_SIZE
 
     # Count

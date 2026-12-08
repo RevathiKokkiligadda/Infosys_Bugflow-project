@@ -6,6 +6,7 @@ from flask import (
     Blueprint, request, redirect, url_for, flash,
     render_template, make_response, jsonify,
 )
+from security_log import log_event
 from auth import hash_password, verify_password, create_token
 import db
 
@@ -41,6 +42,7 @@ def login():
     )
 
     if not user or not verify_password(password, user["password"]):
+        log_event("login_attempt", "Blocked", f"Failed login for {email}", actor_email=email)
         if request.is_json:
             return jsonify({"error": "Invalid email or password"}), 401
         flash("Invalid email or password.", "danger")
@@ -70,6 +72,7 @@ def login():
         user_role=user["role"],
     ))
     max_age = 7 * 24 * 3600 if remember else 24 * 3600
+    log_event("login_attempt", "Allowed", f"Login by {user['email']}", actor_id=user["user_id"], actor_email=user["email"])
     resp.set_cookie("jwt_token", token, httponly=True, samesite="Lax", max_age=max_age)
     return resp
 
@@ -165,6 +168,7 @@ def api_login():
         (email,), one=True,
     )
     if not user or not verify_password(password, user["password"]):
+        log_event("login_attempt", "Blocked", f"Failed login for {email}", actor_email=email)
         return jsonify({"error": "Invalid email or password"}), 401
     if not user["is_active"]:
         return jsonify({"error": "Account is deactivated"}), 401
@@ -178,5 +182,6 @@ def api_login():
         "token": "Generated (JWT)",
     })
     max_age = 7 * 24 * 3600 if remember else 24 * 3600
+    log_event("login_attempt", "Allowed", f"Login by {user['email']}", actor_id=user["user_id"], actor_email=user["email"])
     resp.set_cookie("jwt_token", token, httponly=True, samesite="Lax", max_age=max_age)
     return resp, 200
